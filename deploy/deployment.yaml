@@ -1,0 +1,152 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eci-rescheduler
+  namespace: eci-rescheduler-system
+  labels:
+    app.kubernetes.io/name: eci-rescheduler
+    app.kubernetes.io/component: controller
+spec:
+  replicas: 2  # 多副本高可用，通过 Leader Election 保证只有一个实例工作
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: eci-rescheduler
+      app.kubernetes.io/component: controller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: eci-rescheduler
+        app.kubernetes.io/component: controller
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: eci-rescheduler
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+      containers:
+        - name: controller
+          image: registry.cn-hangzhou.aliyuncs.com/fishpie/eci-rescheduler:0.0.2
+          imagePullPolicy: Always
+          args:
+            - --config=/etc/eci-rescheduler/config.yaml
+            - --leader-elect=true
+            - --leader-lock-name=eci-rescheduler-lock
+            - --leader-lock-namespace=eci-rescheduler-system
+            - --metrics-addr=:8080
+            - --health-addr=:8081
+          ports:
+            - name: metrics
+              containerPort: 8080
+              protocol: TCP
+            - name: health
+              containerPort: 8081
+              protocol: TCP
+            - name: web-ui
+              containerPort: 8082
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/eci-rescheduler
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      imagePullSecrets:
+        - name: secret
+      volumes:
+        - name: config
+          configMap:
+            name: eci-rescheduler-config
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: eci-rescheduler
+                topologyKey: kubernetes.io/hostname
+      tolerations:
+        - key: node-role.kubernetes.io/master
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          effect: NoSchedule
+      nodeSelector:
+        kubernetes.io/os: linux
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eci-rescheduler
+  namespace: eci-rescheduler-system
+  labels:
+    app.kubernetes.io/name: eci-rescheduler
+    app.kubernetes.io/component: controller
+spec:
+  type: ClusterIP
+  ports:
+    - name: metrics
+      port: 8080
+      targetPort: metrics
+      protocol: TCP
+    - name: web-ui
+      port: 8082
+      targetPort: web-ui
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: eci-rescheduler
+    app.kubernetes.io/component: controller
+
+---
+# 可选：如果需要从外部访问 Web UI
+# apiVersion: networking.k8s.io/v1
+# kind: Ingress
+# metadata:
+#   name: eci-rescheduler
+#   namespace: eci-rescheduler-system
+#   labels:
+#     app.kubernetes.io/name: eci-rescheduler
+# spec:
+#   rules:
+#     - host: eci-rescheduler.example.com
+#       http:
+#         paths:
+#           - path: /
+#             pathType: Prefix
+#             backend:
+#               service:
+#                 name: eci-rescheduler
+#                 port:
+#                   number: 8082

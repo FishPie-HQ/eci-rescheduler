@@ -1,0 +1,15 @@
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: eci-rescheduler
+  namespace: eci-rescheduler-system
+  labels:
+    app.kubernetes.io/name: eci-rescheduler
+    app.kubernetes.io/component: controller
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: eci-rescheduler
+      app.kubernetes.io/component: controller

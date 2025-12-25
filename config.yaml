@@ -1,0 +1,98 @@
+# 示例配置
+apiVersion: eci-rescheduler.io/v1alpha1
+kind: ReschedulerConfig
+
+# 全局配置
+global:
+  # 检查周期
+  checkInterval: 5m
+  # 是否启用干跑模式（只检查不执行）
+  dryRun: false
+  # 日志级别: debug, info, warn, error
+  logLevel: info
+
+# 节点配置
+nodes:
+  # ECI 虚拟节点标签选择器
+  eciNodeSelector:
+    type: virtual-kubelet
+  # ECS 节点标签选择器（可选，留空表示所有非虚拟节点）
+  ecsNodeSelector: {}
+  # 节点池标签键（用于识别节点池）
+  nodePoolLabels:
+    - alibabacloud.com/nodepool-id
+  # 节点资源预留缓冲（避免调度过于紧凑）
+  resourceBuffer:
+    cpu: "500m"
+    memory: "512Mi"
+
+# 迁移配置
+migration:
+  # 新 Pod 就绪超时时间
+  podReadyTimeout: 5m
+  # 迁移后冷却时间（同一 Deployment 两次迁移的最小间隔）
+  cooldownPeriod: 10m
+  # 全局最大并发迁移数
+  maxConcurrent: 3
+  # 单个 Namespace 最大并发迁移数
+  maxConcurrentPerNamespace: 2
+  # Pod 最小运行时间（运行时间小于此值的 Pod 不参与迁移）
+  minPodAge: 30m
+  # 迁移失败后的重试间隔
+  retryInterval: 15m
+  # 最大重试次数
+  maxRetries: 3
+  # 是否检查 PDB
+  respectPDB: true
+  # PDB 等待超时
+  pdbWaitTimeout: 5m
+  # 是否启用 StatefulSet 支持
+  enableStatefulSetSupport: true
+  # 优先迁移到的节点池（按顺序优先）
+  preferredNodePools: []
+  # preferredNodePools:
+  #   - np-subscription  # 包年包月节点池
+  #   - np-payasyougo    # 按量付费节点池
+
+# 目标配置（要处理的工作负载）
+targets:
+  # 方式一：指定 Namespace 和具体的 Deployment/StatefulSet
+  - namespace: printcenter
+    deployments:
+      - pc-print-file-bw-server
+      - pc-print-file-color-server
+    statefulSets: []
+
+  # 方式二：通过标签选择器匹配
+  # - namespace: production
+  #   labelSelector:
+  #     eci-rescheduler/enabled: "true"
+
+  # 方式三：整个 Namespace 下所有工作负载
+  # - namespace: staging
+  #   deployments: []
+
+# 排除配置
+exclusions:
+  # 排除的 Namespace
+  namespaces:
+    - kube-system
+    - kube-public
+    - kube-node-lease
+  # 排除带有特定标签的 Pod
+  podLabels:
+    eci-rescheduler/exclude: "true"
+  # 排除带有特定注解的 Pod
+  podAnnotations:
+    eci-rescheduler/skip: "true"
+
+# 可观测性配置
+observability:
+  # 是否启用 Prometheus 指标
+  metricsEnabled: true
+  metricsPort: 8080
+  # 是否记录 Kubernetes Events
+  eventsEnabled: true
+  # 是否启用 Web UI
+  webUIEnabled: true
+  webUIPort: 8082
