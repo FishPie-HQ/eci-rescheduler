@@ -36,12 +36,11 @@ T2: 业务指标持续高位，不触发缩容
 T3: 24 小时后 ECI 费用可能已经超过包年包月 ECS
 
 # 🐟场景 2：资源释放后无法回收
-T0: 40 Pod（16 ECS + 24 ECI），业务高峰
-T1: 某个 ECS 节点上有其他应用下线，释放了大量资源
-T2: 你的 ECI Pod 本可以迁移到这个节点
-T3: 但因为业务指标仍然高，HPA 不触发缩容
-    - ResourcePolicy 只在创建新 Pod 时生效
-    - 已有的 ECI Pod 不会迁移
+T0: 应用更新，触发 Rolling Update
+T1: 新 Pod 创建时遵循 ResourcePolicy 优先 ECS
+T2: 但如果当时 ECS 资源紧张，新 Pod 可能仍然调度到 ECI
+T3: 更新完成后，ECS 资源可能已经空闲（旧 Pod 删除了）
+    - 但刚创建的 ECI Pod 不会重新调度
     
 # 🐟场景 3：滚动更新后的问题
 T0: 应用更新，触发 Rolling Update
@@ -49,6 +48,7 @@ T1: 新 Pod 创建时遵循 ResourcePolicy 优先 ECS
 T2: 但如果当时 ECS 资源紧张，新 Pod 可能仍然调度到 ECI
 T3: 更新完成后，ECS 资源可能已经空闲（旧 Pod 删除了）
     - 但刚创建的 ECI Pod 不会重新调度
+
 ```
 
 ## 架构
