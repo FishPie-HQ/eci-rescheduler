@@ -269,7 +269,7 @@ kubectl label deployment <deployment-name> eci-rescheduler/exclude=true -n <命�
 A: 直接更新 ConfigMap，控制器会自动检测并重新加载：
 
 ```bash
-kubectl edit configmap -n eci-rescheduler-system eci-rescheduler-config
+kubectl edit configmap -n <namespace> eci-rescheduler-config
 ```
 
 
